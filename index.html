@@ -1,0 +1,507 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Memorama – Movilidad Integrada</title>
+    <style>
+        /*
+         * Estilos globales
+         * -----------------
+         * Se conservan muchos de los estilos originales pero se
+         * reorganiza el tablero para que se adapte al número de pares
+         * disponibles. El tablero mostrará cinco columnas en pantallas
+         * grandes y cuatro en dispositivos móviles. Cada carta es un
+         * cuadrado con un ligero sombreado y un borde redondeado; la
+         * imagen frontal se coloca como imagen de fondo cuando la carta
+         * está volteada o emparejada.
+         */
+
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: 'Arial', sans-serif;
+            background: linear-gradient(135deg, #8B1538 0%, #5D0E26 100%);
+            min-height: 100vh;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            padding: 20px;
+        }
+
+        .header {
+            text-align: center;
+            margin-bottom: 30px;
+            color: white;
+            background: rgba(255,255,255,0.1);
+            padding: 30px 20px;
+            border-radius: 20px;
+            backdrop-filter: blur(15px);
+            border: 2px solid rgba(255,255,255,0.2);
+            box-shadow: 0 8px 32px rgba(0,0,0,0.3);
+            position: relative;
+            overflow: hidden;
+        }
+
+        /* Barra multicolor en la cabecera */
+        .header::before {
+            content: '';
+            position: absolute;
+            top: 0;
+            left: 0;
+            right: 0;
+            height: 4px;
+            background: linear-gradient(90deg, #FFD700, #FFA500, #FF6B6B, #4ECDC4, #45B7D1, #96CEB4, #FFEAA7);
+            background-size: 200% 100%;
+            animation: shimmer 3s ease-in-out infinite;
+        }
+
+        @keyframes shimmer {
+            0%, 100% { background-position: 200% 0; }
+            50% { background-position: -200% 0; }
+        }
+
+        .header h1 {
+            font-size: 2.5rem;
+            margin-bottom: 10px;
+            text-shadow: 2px 2px 4px rgba(0,0,0,0.3);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            gap: 10px;
+        }
+
+        .header h1 img {
+            vertical-align: middle;
+        }
+
+        .stats {
+            display: flex;
+            gap: 30px;
+            margin-bottom: 20px;
+            color: white;
+            font-size: 1.2rem;
+            flex-wrap: wrap;
+            justify-content: center;
+        }
+
+        .stat-item {
+            background: rgba(255,255,255,0.2);
+            padding: 10px 20px;
+            border-radius: 25px;
+            backdrop-filter: blur(10px);
+        }
+
+        .game-container {
+            max-width: 900px;
+            width: 100%;
+        }
+
+        /*
+         * El tablero de juego se adapta a los recursos disponibles. Para
+         * este memorama contamos con diez tipos de cartas (20 cartas en
+         * total), por lo que se utilizan cinco columnas en pantallas
+         * grandes. En dispositivos más pequeños se reorganiza a cuatro
+         * columnas para facilitar la interacción.
+         */
+        .game-board {
+            display: grid;
+            grid-template-columns: repeat(5, 1fr);
+            gap: 15px;
+            margin-bottom: 30px;
+        }
+
+        @media (max-width: 768px) {
+            .game-board {
+                grid-template-columns: repeat(4, 1fr);
+                gap: 10px;
+            }
+
+            .header h1 {
+                font-size: 2rem;
+            }
+
+            .stats {
+                flex-direction: column;
+                gap: 10px;
+                align-items: center;
+            }
+        }
+
+        .card {
+            aspect-ratio: 1;
+            /* La cara posterior de cada carta muestra el logotipo de la
+               Movilidad Integrada. Para ello definimos una imagen de
+               fondo que se mostrará mientras la carta esté oculta (sin
+               voltear) o no esté emparejada. El uso de background-image
+               permite que, al quitar la propiedad backgroundImage desde
+               JavaScript, vuelva a aparecer esta imagen por defecto.  */
+            background-image: url('Memorama_cara-8.png');
+            background-repeat: no-repeat;
+            background-position: center;
+            /* Contain preserva las proporciones del logotipo y evita
+               recortes; añadimos un color de fondo suave para rellenar
+               cualquier espacio sobrante. */
+            background-size: contain;
+            background-color: #f7f7f7;
+            border-radius: 15px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            cursor: pointer;
+            transition: all 0.3s ease;
+            box-shadow: 0 8px 16px rgba(0,0,0,0.1);
+            position: relative;
+            overflow: hidden;
+        }
+
+        .card:hover {
+            transform: translateY(-5px);
+            box-shadow: 0 12px 24px rgba(0,0,0,0.2);
+        }
+
+        .card.flipped {
+            /* se puede aplicar un efecto de rotación opcional */
+            transform: rotateY(180deg);
+        }
+
+        .card.matched {
+            /* cartas emparejadas con un tono pastel */
+            filter: brightness(1.2) saturate(0.8);
+            cursor: default;
+        }
+
+        .card.matched:hover {
+            transform: none;
+        }
+
+        .controls {
+            text-align: center;
+        }
+
+        .btn {
+            background: linear-gradient(145deg, #FFD700, #FFA500);
+            color: #333;
+            border: none;
+            padding: 15px 30px;
+            border-radius: 25px;
+            font-size: 1.1rem;
+            font-weight: bold;
+            cursor: pointer;
+            transition: all 0.3s ease;
+            box-shadow: 0 6px 12px rgba(0,0,0,0.2);
+        }
+
+        .btn:hover {
+            background: linear-gradient(145deg, #FFA500, #FF8C00);
+            transform: translateY(-2px);
+            box-shadow: 0 8px 16px rgba(0,0,0,0.3);
+        }
+
+        .victory-message {
+            position: fixed;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+            background: linear-gradient(145deg, #4facfe, #00f2fe);
+            color: white;
+            padding: 40px;
+            border-radius: 20px;
+            text-align: center;
+            box-shadow: 0 20px 40px rgba(0,0,0,0.3);
+            z-index: 1000;
+            opacity: 0;
+            visibility: hidden;
+            transition: all 0.5s ease;
+        }
+
+        .victory-message.show {
+            opacity: 1;
+            visibility: visible;
+        }
+
+        .victory-message h2 {
+            font-size: 2.5rem;
+            margin-bottom: 20px;
+        }
+
+        .victory-message p {
+            font-size: 1.2rem;
+            margin-bottom: 30px;
+        }
+    </style>
+</head>
+<body>
+    <div class="header">
+        <h1>
+            <!-- La imagen del encabezado se cargará dinámicamente una vez que
+                 esté disponible la variable global `images` con los datos en
+                 base64. Para ello se le asigna un identificador que luego
+                 se utilizará desde el script. -->
+        <img src="Tarjeta-8.png" width="80" height="80" alt=""/> Memorama Movilidad Integrada </h1>
+		
+        <div class="stats">
+            <div class="stat-item">
+                <span>⏱️ Tiempo: <span id="timer">00:00</span></span>
+            </div>
+            <div class="stat-item">
+                <span>🕺🏻 Movimientos: <span id="moves">0</span></span>
+            </div>
+            <div class="stat-item">
+                <span>✨ Parejas: <span id="pairs">0</span>/<span id="totalPairs"></span></span>
+            </div>
+        </div>
+    </div>
+
+    <div class="game-container">
+        <div class="game-board" id="gameBoard"></div>
+        <div class="controls">
+            <button class="btn" onclick="resetGame()">🔄 Nuevo Juego</button>
+        </div>
+    </div>
+
+    <div class="victory-message" id="victoryMessage">
+        <h2>🎉 ¡Felicidades! 🎉</h2>
+        <p>Lo has logrado</p>
+        <p>Tiempo: <span id="finalTime"></span></p>
+        <p>Movimientos: <span id="finalMoves"></span></p>
+        <button class="btn" onclick="resetGame()">Jugar de Nuevo</button>
+    </div>
+
+<!--
+     Importamos un fichero externo generado a partir de las ilustraciones
+     originales en resolución reducida (60×60 px). Este fichero expone
+     una constante llamada `images` que contiene los datos en base64 de
+     cada carta en el orden esperado por el juego. Al separar esta
+     información en un archivo independiente evitamos saturar el
+     documento HTML con largas cadenas de texto.
+-->
+<!-- Usamos la versión en alta calidad de las tarjetas (sin redimensionar) -->
+<script src="images_base64_hd.js"></script>
+<script>
+    /*
+     * Juego de memorama con imágenes temáticas de la Movilidad Integrada de
+     * la Ciudad de México. En lugar de emojis se utilizan las
+     * ilustraciones proporcionadas. El tablero se arma con pares
+     * duplicados y se mezclan aleatoriamente al iniciar el juego.
+     */
+
+    // La constante `images` será proporcionada por el script externo
+    // `images_base64_60.js`. Contiene las rutas en formato data URI
+    // (base64) de las diez cartas. Cada elemento de este arreglo
+    // corresponde a una ilustración de la Movilidad Integrada.
+
+    // Estado del juego
+    let gameState = {
+        cards: [],
+        flippedCards: [],
+        matchedPairs: 0,
+        moves: 0,
+        startTime: null,
+        timer: null,
+        gameStarted: false
+    };
+
+    // Barajar un array copiándolo previamente (algoritmo de Fisher–Yates)
+    function shuffleArray(array) {
+        const shuffled = [...array];
+        for (let i = shuffled.length - 1; i > 0; i--) {
+            const j = Math.floor(Math.random() * (i + 1));
+            [shuffled[i], shuffled[j]] = [shuffled[j], shuffled[i]];
+        }
+        return shuffled;
+    }
+
+    // Generar el tablero de juego
+    function createGameBoard() {
+        const gameBoard = document.getElementById('gameBoard');
+        gameBoard.innerHTML = '';
+
+        // Crear pares de imágenes y mezclarlas
+        const cardPairs = [...images, ...images];
+        const shuffledCards = shuffleArray(cardPairs);
+
+        // Construir la lista de cartas con su estado inicial
+        gameState.cards = shuffledCards.map((img, index) => ({
+            id: index,
+            image: img,
+            isFlipped: false,
+            isMatched: false
+        }));
+
+        // Crear elementos HTML para cada carta
+        gameState.cards.forEach((card, index) => {
+            const cardElement = document.createElement('div');
+            cardElement.className = 'card';
+            cardElement.dataset.cardId = index;
+            // cuando la carta se haga clic, se ejecuta flipCard
+            cardElement.addEventListener('click', () => flipCard(index));
+            gameBoard.appendChild(cardElement);
+        });
+    }
+
+    // Acciones al voltear una carta
+    function flipCard(cardIndex) {
+        const card = gameState.cards[cardIndex];
+        const cardElement = document.querySelector(`[data-card-id="${cardIndex}"]`);
+
+        // No hacer nada si la carta ya está volteada, emparejada o hay dos cartas volteadas
+        if (card.isFlipped || card.isMatched || gameState.flippedCards.length >= 2) {
+            return;
+        }
+
+        // Iniciar el temporizador en el primer movimiento
+        if (!gameState.gameStarted) {
+            startTimer();
+            gameState.gameStarted = true;
+        }
+
+        // Voltear la carta
+        card.isFlipped = true;
+        cardElement.classList.add('flipped');
+        // Mostrar la imagen de la carta
+        cardElement.style.backgroundImage = `url(${card.image})`;
+        cardElement.style.backgroundSize = 'cover';
+        cardElement.style.backgroundPosition = 'center';
+
+        gameState.flippedCards.push(cardIndex);
+
+        // Si hay dos cartas volteadas, comprobar si coinciden
+        if (gameState.flippedCards.length === 2) {
+            gameState.moves++;
+            updateStats();
+            setTimeout(checkMatch, 800);
+        }
+    }
+
+    // Verificar si las dos cartas volteadas son un par
+    function checkMatch() {
+        const [firstCardIndex, secondCardIndex] = gameState.flippedCards;
+        const firstCard = gameState.cards[firstCardIndex];
+        const secondCard = gameState.cards[secondCardIndex];
+        const firstCardElement = document.querySelector(`[data-card-id="${firstCardIndex}"]`);
+        const secondCardElement = document.querySelector(`[data-card-id="${secondCardIndex}"]`);
+
+        if (firstCard.image === secondCard.image) {
+            // Las cartas coinciden
+            firstCard.isMatched = true;
+            secondCard.isMatched = true;
+            firstCardElement.classList.add('matched');
+            secondCardElement.classList.add('matched');
+            gameState.matchedPairs++;
+
+            // Verificar si el juego ha terminado (todas las parejas encontradas)
+            if (gameState.matchedPairs === images.length) {
+                setTimeout(showVictory, 500);
+            }
+        } else {
+            // Las cartas no coinciden: voltearlas de vuelta
+            firstCard.isFlipped = false;
+            secondCard.isFlipped = false;
+            firstCardElement.classList.remove('flipped');
+            secondCardElement.classList.remove('flipped');
+            /*
+             * Al revertir una carta a su estado oculto es posible que la
+             * eliminación del atributo backgroundImage con una cadena vacía
+             * no devuelva el fondo predeterminado que se definió en la
+             * hoja de estilos. Para asegurar que la cara posterior
+             * siempre muestre el logotipo de la Movilidad Integrada,
+             * asignamos explícitamente la imagen del reverso. También
+             * definimos el tamaño, la posición y evitamos repeticiones
+             * para que se muestre correctamente centrada.
+             */
+            const backUrl = "url('Memorama_cara-8.png')";
+            firstCardElement.style.backgroundImage = backUrl;
+            secondCardElement.style.backgroundImage = backUrl;
+            firstCardElement.style.backgroundSize = 'contain';
+            secondCardElement.style.backgroundSize = 'contain';
+            firstCardElement.style.backgroundRepeat = 'no-repeat';
+            secondCardElement.style.backgroundRepeat = 'no-repeat';
+            firstCardElement.style.backgroundPosition = 'center';
+            secondCardElement.style.backgroundPosition = 'center';
+        }
+
+        // Limpiar el registro de cartas volteadas
+        gameState.flippedCards = [];
+        updateStats();
+    }
+
+    // Iniciar el temporizador
+    function startTimer() {
+        gameState.startTime = Date.now();
+        gameState.timer = setInterval(updateTimer, 1000);
+    }
+
+    // Actualizar el temporizador cada segundo
+    function updateTimer() {
+        if (!gameState.startTime) return;
+        const elapsed = Math.floor((Date.now() - gameState.startTime) / 1000);
+        const minutes = Math.floor(elapsed / 60);
+        const seconds = elapsed % 60;
+        document.getElementById('timer').textContent =
+            `${minutes.toString().padStart(2, '0')}:${seconds.toString().padStart(2, '0')}`;
+    }
+
+    // Actualizar las estadísticas en pantalla (movimientos y parejas encontradas)
+    function updateStats() {
+        document.getElementById('moves').textContent = gameState.moves;
+        document.getElementById('pairs').textContent = gameState.matchedPairs;
+    }
+
+    // Mostrar el mensaje de victoria al completar el juego
+    function showVictory() {
+        clearInterval(gameState.timer);
+        const finalTime = document.getElementById('timer').textContent;
+        document.getElementById('finalTime').textContent = finalTime;
+        document.getElementById('finalMoves').textContent = gameState.moves;
+        document.getElementById('victoryMessage').classList.add('show');
+    }
+
+    // Reiniciar el juego por completo
+    function resetGame() {
+        // Reiniciar estado
+        gameState = {
+            cards: [],
+            flippedCards: [],
+            matchedPairs: 0,
+            moves: 0,
+            startTime: null,
+            timer: null,
+            gameStarted: false
+        };
+        // Detener el temporizador si está corriendo
+        if (gameState.timer) {
+            clearInterval(gameState.timer);
+        }
+        // Ocultar el mensaje de victoria
+        document.getElementById('victoryMessage').classList.remove('show');
+        // Resetear estadísticas visibles
+        document.getElementById('moves').textContent = '0';
+        document.getElementById('timer').textContent = '00:00';
+        document.getElementById('pairs').textContent = '0';
+        // Crear un nuevo tablero
+        createGameBoard();
+    }
+
+    // Inicializar el juego cuando el documento esté listo
+    document.addEventListener('DOMContentLoaded', function() {
+        // Mostrar el número total de parejas disponibles
+        document.getElementById('totalPairs').textContent = images.length;
+        // Asignar la imagen del encabezado utilizando la tarjeta de la
+        // Tarjeta MI (6.ª posición del arreglo `images`). Esto evita
+        // depender de archivos externos y asegura que siempre se muestre
+        // correctamente.
+        var logoEl = document.getElementById('headerLogo');
+        if (logoEl && images && images.length > 5) {
+            logoEl.src = images[5];
+        }
+        // Crear el tablero de juego
+        createGameBoard();
+    });
+</script>
+</body>
+</html>
